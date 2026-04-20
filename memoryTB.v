@@ -1,64 +1,77 @@
-//memoryTB.v
-
+`timescale 1ns/1ps
 module memoryTB();
-    reg clk;
-    reg [31:0] ALUResult, WriteData;
-    reg [4:0] WriteReg;
-    reg [1:0] WBControl;
-    reg MemWrite, MemRead, Branch, Zero;
-    wire [31:0] ReadData, ALUResult_out;
-    wire [4:0] WriteReg_out;
-    wire [1:0] WBControl_out;
-    wire PCSrc;
+    reg         clk;
+    reg  [31:0] alu_result, rdata2out;
+    reg  [4:0]  five_bit_muxout;
+    reg  [1:0]  wb_ctlout;
+    reg         memwrite, memread, branch, zero;
+
+    wire        MEM_PCSrc, MEM_WB_regwrite;
+    wire [31:0] write_data_out;
+    wire [4:0]  mem_write_reg;
 
     mem_stage uut (
-        .clk(clk),
-        .ALUResult(ALUResult),
-        .WriteData(WriteData),
-        .WriteReg(WriteReg),
-        .WBControl(WBControl),
-        .MemWrite(MemWrite),
-        .MemRead(MemRead),
-        .Branch(Branch),
-        .Zero(Zero),
-        .ReadData(ReadData),
-        .ALUResult_out(ALUResult_out),
-        .WriteReg_out(WriteReg_out),
-        .WBControl_out(WBControl_out),
-        .PCSrc(PCSrc)
+        .clk            (clk),
+        .wb_ctlout      (wb_ctlout),
+        .branch         (branch),
+        .memread        (memread),
+        .memwrite       (memwrite),
+        .zero           (zero),
+        .alu_result     (alu_result),
+        .rdata2out      (rdata2out),
+        .five_bit_muxout(five_bit_muxout),
+        .MEM_PCSrc      (MEM_PCSrc),
+        .MEM_WB_regwrite(MEM_WB_regwrite),
+        .write_data_out (write_data_out),
+        .mem_write_reg  (mem_write_reg)
     );
+
+    // clock
     initial begin
         clk = 0;
         forever #5 clk = ~clk;
     end
 
     initial begin
-     // Mem Read
-    ALUResult = 32'h00000004;
-    WriteData = 32'h12345678;
-    WriteReg = 5'h02;
-    WBControl = 2'b01;
-    MemWrite = 0;
-    MemRead = 1;
-    Branch = 0;
-    Zero = 0;
+    $dumpfile("mem.vcd");
+    $dumpvars(0, memoryTB);
+    end
+    initial begin
+        $display("time | op       | addr | rdata2 | write_data_out | PCSrc");
 
-    #10; 
+        // Memory Read from address 4 (DMEM[4] = 0x4)
+        alu_result      = 32'h00000004;
+        rdata2out       = 32'h12345678;
+        five_bit_muxout = 5'h02;
+        wb_ctlout       = 2'b11;       // RegWrite=1, MemtoReg=1 (use ReadData)
+        memwrite        = 0;
+        memread         = 1;
+        branch          = 0;
+        zero            = 0;
+        #20;
+        $display("%4t | load     | %h | %h | %h | %b",
+                 $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
 
-    // Mem Write
-    MemWrite = 1;
-    MemRead = 0;
-    #10; // Allow write to occur
-    MemWrite = 0;
-    MemRead = 1;
-    #10; // Verify write by reading back
+        // Memory Write 0x12345678 to address 4
+        memwrite = 1;
+        memread  = 0;
+        #20;
+        memwrite = 0;
 
-    // Branch
-    Branch = 1;
-    Zero = 1;
-    #10; // Check PCSrc
+        // Read back to verify the write
+        memread = 1;
+        #20;
+        $display("%4t | readback | %h | %h | %h | %b",
+                 $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
 
-    $finish;
-end
+        // Branch taken (branch & zero both high: PCSrc=1)
+        branch  = 1;
+        zero    = 1;
+        memread = 0;
+        #20;
+        $display("%4t | branch   | %h | %h | %h | %b",
+                 $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
+
+        $finish;
+    end
 endmodule
-

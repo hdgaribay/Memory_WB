@@ -39,38 +39,53 @@ module memoryTB();
     initial begin
         $display("time | op       | addr | rdata2 | write_data_out | PCSrc");
 
-        // Memory Read from address 4 (DMEM[4] = 0x4)
-        alu_result      = 32'h00000004;
-        rdata2out       = 32'h12345678;
-        five_bit_muxout = 5'h02;
+        // Memory Read from address 4 (DMEM[4] = 0x4) (LW)
+        alu_result      = 32'h00000004; // memory address to read from
+        rdata2out       = 32'h12345678; // data being written to memory 
+        five_bit_muxout = 5'h02; 
         wb_ctlout       = 2'b11;       // RegWrite=1, MemtoReg=1 (use ReadData)
-        memwrite        = 0;
-        memread         = 1;
-        branch          = 0;
+        memwrite        = 0; // write to datamem control signal
+        memread         = 1; //read from datamem control signal
+        branch          = 0; 
         zero            = 0;
         #20;
         $display("%4t | load     | %h | %h | %h | %b",
                  $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
 
-        // Memory Write 0x12345678 to address 4
-        memwrite = 1;
+        // Memory Write 0x12345678 to address 4 (SW)
+        memwrite = 1; 
         memread  = 0;
         #20;
         memwrite = 0;
 
-        // Read back to verify the write
+        // Read back to verify the write (LW)
         memread = 1;
         #20;
         $display("%4t | readback | %h | %h | %h | %b",
                  $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
 
-        // Branch taken (branch & zero both high: PCSrc=1)
+        // Branch taken (branch & zero both high: PCSrc=1) 
         branch  = 1;
         zero    = 1;
         memread = 0;
         #20;
         $display("%4t | branch   | %h | %h | %h | %b",
                  $time, alu_result, rdata2out, write_data_out, MEM_PCSrc);
+
+
+// Test 5: R-type writeback
+alu_result      = 32'h0000002A;   // 42 — the ALU's arithmetic result
+rdata2out       = 32'h00000000;   // irrelevant for R-types 
+five_bit_muxout = 5'h02;          // destination register $2
+wb_ctlout       = 2'b10;          // RegWrite=1, MemtoReg=0 
+memwrite        = 0;
+memread         = 0;
+branch          = 0;
+zero            = 0;
+#20;
+
+$display("%4t | R-type   | alu=%h | write_data_out=%h | PCSrc=%b",
+         $time, alu_result, write_data_out, MEM_PCSrc);
 
         $finish;
     end
